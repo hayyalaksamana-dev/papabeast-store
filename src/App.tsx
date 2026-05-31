@@ -5,6 +5,8 @@ import { Search, ShoppingBag, User, Menu, ArrowLeft, ChevronLeft, ChevronRight }
 import { PRODUCTS, WHATSAPP_NUMBER, Product } from "./constants";
 import { cn } from "./lib/utils";
 import { FaInstagram, FaWhatsapp, FaFileContract, FaShieldAlt } from "react-icons/fa"
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "./firebase";
 
 // --- Components ---
 
@@ -198,38 +200,70 @@ const OrderForm = () => {
     setIsSubmitting(true);
 
     try {
-      console.log("Saving to spreadsheet...", formData);
-      
-      // Format WhatsApp Message lebih rapi dan aman dengan template literal murni
-      const messageText = `*ORDER BARU - UNFINISHED LEGACY*
+      // SAVE TO FIREBASE
+      await addDoc(collection(db, "orders"), {
+        productId: product.id,
+        productName: product.name,
+        price: product.price,
 
-*Produk:* ${product.name}
-*Size:* ${formData.size}
+        customerName: formData.name,
+        email: formData.email,
+        phone: formData.phone,
 
-*Data Pemesan:*
-- Nama: ${formData.name}
-- Email: ${formData.email}
-- No. HP: ${formData.phone}
+        address: {
+          street: formData.street,
+          rt_rw: formData.rt_rw,
+          kelurahan: formData.kelurahan,
+          kecamatan: formData.kecamatan,
+          city: formData.city,
+          province: formData.province,
+          zip: formData.zip,
+        },
 
-*Alamat Pengiriman:*
-${formData.street}
-RT/RW: ${formData.rt_rw}
-Kel/Desa: ${formData.kelurahan}
-Kecamatan: ${formData.kecamatan}
-Kota/Kab: ${formData.city}
-Provinsi: ${formData.province}
-Kode Pos: ${formData.zip}`;
+        size: formData.size,
 
-      // encodeURIComponent memastikan spasi dan enter diubah menjadi format URL yang benar (seperti %20 dan %0A)
+        createdAt: serverTimestamp(),
+        status: "pending"
+      });
+
+      // WHATSAPP MESSAGE
+      const messageText = `
+        ORDER BARU - PAPABEAST
+
+        Produk: ${product.name}
+        Size: ${formData.size}
+        Harga: ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(product.price)}
+
+        ━━━━━━━━━━━━━━━━
+        DATA PEMBELI
+        ━━━━━━━━━━━━━━━━
+        Nama: ${formData.name}
+        Email: ${formData.email}
+        No HP: ${formData.phone}
+
+        ━━━━━━━━━━━━━━━━
+        ALAMAT PENGIRIMAN
+        ━━━━━━━━━━━━━━━━
+        Jalan: ${formData.street}
+        RT/RW: ${formData.rt_rw}
+        Kelurahan: ${formData.kelurahan}
+        Kecamatan: ${formData.kecamatan}
+        Kota: ${formData.city}
+        Provinsi: ${formData.province}
+        Kode Pos: ${formData.zip}
+      `.trim();
+
       const encodedMessage = encodeURIComponent(messageText);
-      
-      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`, '_blank');
-      
-      alert("Pesanan Anda telah diproses. Anda akan diarahkan ke WhatsApp.");
-      navigate('/');
+      const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`;
+
+      window.open(waUrl, "_blank");
+
+      alert("Pesanan berhasil dibuat! Anda akan diarahkan ke WhatsApp.");
+      navigate("/");
+
     } catch (error) {
       console.error(error);
-      alert("Terjadi kesalahan saat memproses pesanan.");
+      alert("Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -351,7 +385,7 @@ const Footer = () => {
           <a href="https://www.instagram.com/papabeast.official/" target="_blank" rel="noopener noreferrer" className="hover:text-black transition-colors" aria-label="Instagram">
             <FaInstagram className="w-5 h-5" />
           </a>
-          <a href="https://api.whatsapp.com" className="hover:text-black transition-colors" aria-label="Whatsapp">
+          <a href="https://wa.wizard.id/c4358c  m" className="hover:text-black transition-colors" aria-label="Whatsapp">
             <FaWhatsapp className="w-5 h-5" />
           </a>
           <a href="#" className="hover:text-black transition-colors" aria-label="Terms">
